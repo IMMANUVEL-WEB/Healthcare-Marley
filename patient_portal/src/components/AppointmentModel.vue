@@ -260,6 +260,11 @@ let get_appointments = createResource({
 		}
 	},
 	onError(error) {
+		const status = error.status_code || error.status || (error.xhr && error.xhr.status);
+		if (status === 403) {
+			window.location.href = "/login?redirect-to=/patient-portal";
+			return;
+		}
 		dialog_message.value = error.messages?.[0] || error;
 		dialog_title.value = "Failed to load appointments";
 		alert_dialog.value = true;

@@ -241,6 +241,12 @@ let get_appointments = createResource({
 		if (response) {
 			orders.value = response;
 		}
+	},
+	onError(error) {
+		const status = error.status_code || error.status || (error.xhr && error.xhr.status);
+		if (status === 403) {
+			window.location.href = "/login?redirect-to=/patient-portal";
+		}
 	}
 });
 get_appointments.fetch();

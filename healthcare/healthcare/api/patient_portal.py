@@ -51,8 +51,11 @@ def get_appointments():
 	return appointment_details
 
 
-@frappe.whitelist()
+@frappe.whitelist(allow_guest=True)
 def get_logged_in_patient():
+	if frappe.session.user == "Guest":
+		return {"guest": True}
+
 	patient = frappe.db.exists("Patient", {"status": "Active", "user_id": frappe.session.user})
 
 	if not patient:
@@ -89,7 +92,7 @@ def get_patients():
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(allow_guest=True)
 def get_settings():
 	return frappe.get_single("Healthcare Settings")
 
@@ -144,8 +147,16 @@ def get_slots(practitioner, date):
 @frappe.whitelist()
 def make_appointment(practitioner, patient, date, slot):
 	doc = frappe.new_doc("Patient Appointment")
-	doc.appointment_type = frappe.db.get_single_value("Healthcare Settings", "default_appointment_type")
-	doc.appointment_for = frappe.db.get_value("Appointment Type", doc.appointment_type, "allow_booking_for")
+	
+	appointment_type = frappe.db.get_single_value("Healthcare Settings", "default_appointment_type")
+	if not appointment_type:
+		appointment_type = frappe.db.get_value("Appointment Type", {}, "name")
+	
+	if not appointment_type:
+		frappe.throw(_("Please configure at least one Appointment Type in the system."))
+
+	doc.appointment_type = appointment_type
+	doc.appointment_for = frappe.db.get_value("Appointment Type", doc.appointment_type, "allow_booking_for") or "Practitioner"
 	company = frappe.defaults.get_user_default("company")
 	if not company:
 		company = frappe.db.get_single_value("Global Defaults", "default_company")
@@ -160,6 +171,8 @@ def make_appointment(practitioner, patient, date, slot):
 	doc.appointment_time = slot
 
 	weekday = getdate(date).strftime("%A")
+	duration = 0
+	slot_time = get_time(slot)
 
 	for schedule_entry in practitioner.practitioner_schedules:
 		# validate_practitioner_schedules(schedule_entry, practitioner)
@@ -171,16 +184,22 @@ def make_appointment(practitioner, patient, date, slot):
 			for time_slot in practitioner_schedule.time_slots:
 				if weekday == time_slot.day:
 					# convert timedelta object to datetime object using a fixed base
-					time = datetime.min + time_slot.from_time
-					# extracting just the time out of the datetime object
-					time = time.time()
-					available_slots.append(time.strftime("%H:%M"))
+					time = (datetime.min + time_slot.from_time).time()
+					time_str = time.strftime("%H:%M")
+					available_slots.append(time_str)
+					
+					if time.hour == slot_time.hour and time.minute == slot_time.minute:
+						diff = time_slot.to_time - time_slot.from_time
+						duration = int(diff.total_seconds() / 60)
 
-		if frappe.form_dict.get("slot") in available_slots:
+		# Check match using time objects to avoid format mismatch (e.g. leading zero)
+		if any(get_time(s).hour == slot_time.hour and get_time(s).minute == slot_time.minute for s in available_slots):
 			break
 
 	doc.service_unit = service_unit
-
+	if not duration and doc.appointment_type:
+		duration = frappe.db.get_value("Appointment Type", doc.appointment_type, "default_duration") or 0
+	doc.duration = duration
 	practitioner_service = get_appointment_billing_item_and_rate(doc)
 	doc.billing_item = practitioner_service["service_item"]
 	doc.paid_amount = practitioner_service["practitioner_charge"]
