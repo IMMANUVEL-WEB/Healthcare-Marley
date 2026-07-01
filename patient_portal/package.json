@@ -6,10 +6,12 @@
   "dependencies": {
     "feather-icons": "^4.28.0",
     "frappe-ui": "^0.1.176",
-    "vue": "^3.2.25",
-    "vue-router": "^4.0.12"
+    "lucide": "^1.21.0",
+    "vue": "^3.4.0",
+    "vue-router": "^4.2.0"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.113",
     "@vitejs/plugin-vue": "4.2.3",
     "autoprefixer": "^10.4.2",
     "postcss": "^8.4.5",

@@ -160,7 +160,7 @@
    "no_copy": 1,
    "options": "Active\nDisabled",
    "print_hide": 1,
-   "read_only": 1
+   "read_only": 0
   },
   {
    "fieldname": "image",

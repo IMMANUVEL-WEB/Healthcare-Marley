@@ -39,5 +39,6 @@ export default defineConfig({
       "tailwind.config.js",
       'engine.io-client',
     ],
+    exclude: ['frappe-ui'],
   },
 })
